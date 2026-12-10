@@ -35,6 +35,8 @@ COPY . .
 
 # we would pass the value of this API_SERVER from docker-compose
 ARG API_SERVER
+ARG REACT_APP_HCAPTCHA_SITEKEY
+ENV REACT_APP_HCAPTCHA_SITEKEY=${REACT_APP_HCAPTCHA_SITEKEY}
 # before the 'npm run build' command is run, we create an environment variable called 'REACT_APP_API_SERVER' for the build process
 ENV REACT_APP_API_SERVER=${API_SERVER}
 

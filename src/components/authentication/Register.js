@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import React, {useState, useEffect} from 'react';
+import React, {useState, useEffect, useRef} from 'react';
 import Avatar from '@mui/material/Avatar';
 import Button from '@mui/material/Button';
 import CssBaseline from '@mui/material/CssBaseline';
@@ -35,6 +35,8 @@ import {userActions} from '../../redux/actions';
 import Alert from '@mui/material/Alert';
 import Grid from '@mui/material/Grid';
 import Box from "@mui/material/Box";
+import HCaptcha from '@hcaptcha/react-hcaptcha';
+
 
 
 const styles = {
@@ -63,6 +65,7 @@ const styles = {
 };
 
 export default function Register() {
+    const captchaSiteKey = process.env.REACT_APP_HCAPTCHA_SITEKEY;
 
     const [user, setUser] = useState({
         username: '',
@@ -80,7 +83,9 @@ export default function Register() {
     const password2 = user.password2;
 
     const [submitted, setSubmitted] = useState(false);
-    // eslint-disable-next-line
+    const [captchaToken, setCaptchaToken] = useState(null);
+    const [captchaError, setCaptchaError] = useState('');
+    const captchaRef = useRef(null);
     const registering = useSelector(state => state.registrationReducer.registering);
     const dispatch = useDispatch();
 
@@ -91,7 +96,7 @@ export default function Register() {
     // reset login status
     useEffect(() => {
         dispatch(userActions.logout());
-    }, []);
+    }, [dispatch]);
 
     function handleChange(e) {
         const {name, value} = e.target;
@@ -101,9 +106,17 @@ export default function Register() {
     function handleSubmit(e) {
         e.preventDefault();
 
+        if (registering) return;
         setSubmitted(true);
+        if (!captchaSiteKey || !captchaToken) {
+            setCaptchaError('Please complete the verification before registering.');
+            return;
+        }
         if (user.username && user.email && user.password && user.password2 && user.agreement) {
-            dispatch(userActions.register(user));
+            setCaptchaError('');
+            dispatch(userActions.register({...user, hcaptcha_token: captchaToken}));
+            setCaptchaToken(null);
+            captchaRef.current?.resetCaptcha();
         }
     }
 
@@ -130,7 +143,7 @@ export default function Register() {
                 <div sx={styles.signin}>
                     Already Have an Account? <Link to='/login'>Login</Link>
                 </div>
-                <Box component="form" onSubmit={handleSubmit} noValidate sx={styles.form}>
+                <Box component="form" aria-label="Registration" onSubmit={handleSubmit} noValidate sx={styles.form}>
                     <h2>Authentication & Contact</h2>
                     <Grid container spacing={2}>
                         <Grid item xs={12} sm={6}>
@@ -317,7 +330,33 @@ export default function Register() {
                                 Registry inspect your track data files.</FormHelperText>
                         </Grid>
                     </Grid>
+                    <Box sx={{marginTop: 3}}>
+                        {captchaSiteKey ? (
+                            <HCaptcha
+                                ref={captchaRef}
+                                sitekey={captchaSiteKey}
+                                onVerify={token => {
+                                    setCaptchaToken(token);
+                                    setCaptchaError('');
+                                }}
+                                onExpire={() => {
+                                    setCaptchaToken(null);
+                                    setCaptchaError('Verification expired. Please try again.');
+                                }}
+                                onError={() => {
+                                    setCaptchaToken(null);
+                                    setCaptchaError('Verification could not load. Please try again.');
+                                }}
+                            />
+                        ) : (
+                            <Alert severity="error">Registration verification is unavailable. Please try again later.</Alert>
+                        )}
+                        {captchaError && <Alert severity="error">{captchaError}</Alert>}
+                        {alertMessageObject.hcaptcha_token &&
+                            <Alert severity="error">{alertMessageObject.hcaptcha_token[0]}</Alert>}
+                    </Box>
                     <Button
+                        disabled={registering || !captchaSiteKey || !captchaToken}
                         type="submit"
                         variant="contained"
                         color="primary"

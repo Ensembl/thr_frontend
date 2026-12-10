@@ -45,5 +45,5 @@ docker-build:
   before_script:
     - echo "$CI_REGISTRY_TOKEN" | docker login -u "$CI_REGISTRY_USER" "$CI_REGISTRY" --password-stdin
   script:
-    - docker build -t "$IMAGE_TAG" .
+    - docker build --build-arg REACT_APP_HCAPTCHA_SITEKEY="$REACT_APP_HCAPTCHA_SITEKEY" -t "$IMAGE_TAG" .
     - docker push "$IMAGE_TAG"
